@@ -1,0 +1,25 @@
+# Render Blueprint: New > Blueprint > pick your repo. Render reads this file and creates the service and disk.
+services:
+  - type: web
+    name: sk-game-studio
+    runtime: docker
+    plan: standard            # 2 GB RAM. AI builds (TypeScript compile + tests) need more than the 512 MB starter plan. Use "starter" for offline/template-only use.
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    disk:
+      name: studio-data       # SQLite database, game builds, uploads. Without a disk everything is lost on every deploy.
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: ADMIN_PASSWORD   # owner password for the Studio and Developer Console
+        sync: false           # Render asks you for the value in the dashboard; it is not stored in git
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: STUDIO_DATA
+        value: /var/data
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: GEMINI_CODE_MODEL
+        value: gemini-flash-latest   # change to your preferred code model once you have confirmed it works with your key
