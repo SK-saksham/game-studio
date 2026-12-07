@@ -29,12 +29,15 @@ Say what you want in plain words; the studio detects the genre and uses its blue
 | Minecraft-style sandbox, GTA-style open city | "minecraft like block world", "gta open world city" | built-in three.js engines offline; agent in AI mode |
 | Land survival & crafting, FPS, racing, flight/space combat, stealth/horror, physics sandbox | "survive in the wilderness crafting tools", "first person shooter arena", "kart racing" | TypeScript + three.js (agent) |
 | Tower defense, roguelike dungeon, farming sim, city builder / RTS | "tower defense", "roguelike dungeon crawler", "stardew style farming" | Godot (agent) or TypeScript, chosen per game |
+| Tycoon / business management | "cafe tycoon", "theme park manager", "idle mine tycoon" | TypeScript. Complete original game (Cafe Empire: managers, milestones, prestige, offline earnings) is bundled |
+| Tower defense, racing | "tower defense", "kart racing" | Bundled originals (Bastion Rush, Neon Circuit) work offline and are adapted by the agent |
 | 2D fighting, rhythm, idle/clicker, wave survival, platformer, shooter, runner, breakout, memory, snake | | TypeScript / built-in templates |
 
 Offline (no API key) the studio builds the bundled reference game where one exists (currently the creature RPG), the built-in engines for the 9 classic genres, and for the other genres falls back to the nearest classic engine and says so. With an API key the agent writes a real game for every genre. Games are always original: the agent is told never to copy characters, names or art from existing franchises.
 
 ## Graphics
 
+- **Market-reference polish**: `src/agent/references.js` gives the agent per-genre notes on what top Play Store games do (readability, game feel, juice, progression). It learns principles only and never copies characters or assets. Shared kit UI (title card, glass HUD, glossy bars, floating numbers) is styled for every game.
 - **studio-kit 3D** (all AI-written TypeScript games): 4x MSAA, ACES tone mapping, bloom, colour grading with vignette and film grain, physically based sky that also lights the scene (image-based lighting), drifting clouds, soft sun shadows, textured terrain with detail noise, animated water with foam and sky reflections, swaying instanced grass, shaded low-poly trees, particles. Resolution scales down automatically on slow devices.
 - **Creature RPG**: hand-made pixel-art tiles (animated water, flowers, tall grass), sprite trees and buildings, shadows, shaded creature art, animated battles (lunges, hit flashes, damage numbers, HP tween, faint).
 - **2D classics**: parallax hills, glowing sun/moon, twinkling stars, fireflies, gradient-lit shapes, glow on sprites, vignette.
@@ -89,7 +92,7 @@ src/designer.js      design document (offline or LLM)
 src/generator.js     pipeline, versions
 kit/                 studio-kit: TypeScript game engine used by LLM-written games (+ API.md, showcase)
 kit/starters/        complete reference games per genre (creature RPG so far)
-src/genres*.js       genre blueprints (24 genres)
+src/genres*.js       genre blueprints (25 genres)
 src/agent/           planner/router, code parser, TS + Godot builders, headless self-test, fix loop
 src/bundles.js       storage/serving/review/zip for multi-file builds
 src/templates/       six 2D genre engines + shared runtime

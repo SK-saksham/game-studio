@@ -3,7 +3,7 @@
 Import everything from `'studio-kit'`. `THREE` is re-exported (`import { THREE } from 'studio-kit'`) and `import * as THREE from 'three'` also works. Only imports allowed: `studio-kit`, `three`, `three/examples/jsm/*`, `cannon-es`, and your own relative files.
 
 ## Game (engine.ts) — create exactly one
-`new Game({ title, tagline?, help?(html), mode?: '3d'|'2d', viewHeight?(2d world units tall), background?, fog?:{color,near,far}|null, bloom?(0..2, default .3), shadows?, fov?, far?, exposure? })`
+`new Game({ title, tagline?, help?(html), mode?: '3d'|'2d', pointerLock?(default true; set false for click/drag games like tower defense so the cursor stays visible), viewHeight?(2d world units tall), background?, fog?:{color,near,far}|null, bloom?(0..2, default .3), shadows?, fov?, far?, exposure? })`
 Provides: `scene`, `camera`, `renderer`, `input`, `audio`, `hud`, `physics?`, `state` ('menu'|'playing'|'paused'|'over'|'won'), `score`, `best`, `time`.
 Menu / pause / game-over / win screens are built in (Enter or Space starts; P pauses).
 - `game.onStart(fn)` reset the world (runs on every new run — ALWAYS reset state here)
@@ -13,7 +13,7 @@ Menu / pause / game-over / win screens are built in (Enter or Space starts; P pa
 For 2d mode the camera is orthographic: +X right, +Y up, visible height = viewHeight; build sprites from `THREE.Mesh(PlaneGeometry, MeshBasicMaterial)` or `makeSprite` canvases as `CanvasTexture`.
 
 ## Input
-`input.axis()`→{x,y} (WASD/arrows/gamepad/touch stick; y = -1 forward/up key), `input.isDown('w','arrowup',' ','shift')` (lowercase key names, space is `' '`), `input.pressed(...)` (edge, this frame), `input.mouse.{x,y,dx,dy,left,leftPressed,right,rightPressed}`, `input.lookDelta()`→{x,y} pixel deltas (pointer lock/touch look; consumes), `input.touchButtons([{label,key}])` adds on-screen buttons for touch devices.
+`input.axis()`→{x,y} (WASD/arrows/gamepad/touch stick; y = +1 for W/up (forward), -1 for S/down), `input.isDown('w','arrowup',' ','shift')` (lowercase key names, space is `' '`), `input.pressed(...)` (edge, this frame), `input.mouse.{x,y,dx,dy,left,leftPressed,right,rightPressed}`, `input.lookDelta()`→{x,y} pixel deltas (pointer lock/touch look; consumes), `input.touchButtons([{label,key}])` adds on-screen buttons for touch devices.
 
 ## Physics (physics.ts)
 `game.physics = new Physics(gravity=-25)`; `physics.add(mesh,{shape:'box'|'sphere'|'cylinder', mass(0=static), size?, friction, restitution, isTrigger})`→CANNON.Body (mesh auto-synced), `physics.ground(y)`, `physics.heightfield(terrain.heightAt, size, segments)`, `physics.raycast(from,to)`, `physics.onCollide(body,(other,speed)=>…)`, `physics.remove(body,mesh)`.

@@ -51,3 +51,4 @@ There is no login. Anyone who knows your address can use the Studio (spending yo
 - *Games vanish after a deploy:* the disk is missing or `STUDIO_DATA` does not equal the mount path.
 - *Build killed / "out of memory":* use the Standard plan.
 - *AI builds fail with model errors:* set `GEMINI_CODE_MODEL=gemini-flash-latest`.
+- *"Planner call failed: fetch failed":* the server cannot reach Google. Open `/api/llm-check` for the exact reason. On a home PC check VPN/firewall/DNS, set `HTTPS_PROXY` if you use a proxy, `NODE_OPTIONS=--dns-result-order=ipv4first` for IPv6 trouble, `NODE_EXTRA_CA_CERTS` for company certificates. On Render this is rare; check the GEMINI_API_KEY value.

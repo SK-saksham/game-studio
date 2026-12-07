@@ -13,11 +13,31 @@ async function* sse(res) {
     while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d && d !== '[DONE]') { try { yield JSON.parse(d); } catch { /* partial */ } } } }
   }
 }
+// Network layer: retries transient failures, honours HTTPS_PROXY / HTTP_PROXY (Node's built-in fetch ignores them), and turns the
+// unhelpful "fetch failed" into a message that says what is actually wrong (DNS, firewall, proxy, certificate...).
+let dispatcher; const proxyUrl = () => process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy || '';
+function getDispatcher() { if (dispatcher !== undefined) return dispatcher; dispatcher = null; const p = proxyUrl(); if (p && !process.env.GEMINI_BASE_URL) { try { const { ProxyAgent } = require('undici'); dispatcher = new ProxyAgent(p); } catch { /* undici missing: direct */ } } return dispatcher; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function netError(e) {
+  const c = e.cause || e, code = c.code || c.name || '', msg = c.message || String(e);
+  const hint = /ENOTFOUND|EAI_AGAIN/.test(code) ? 'DNS lookup failed: check your internet connection or DNS (try 8.8.8.8).'
+    : /ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|CONNECT_TIMEOUT|TimeoutError/.test(code + msg) ? 'The connection timed out: a firewall, VPN or school/office network may be blocking generativelanguage.googleapis.com. If you use a proxy set HTTPS_PROXY=http://host:port. Also try NODE_OPTIONS=--dns-result-order=ipv4first.'
+    : /ECONNREFUSED/.test(code) ? 'Connection refused: check GEMINI_BASE_URL (leave it unset) and any local proxy.'
+    : /ECONNRESET|SOCKET|UND_ERR/.test(code + msg) ? 'The connection was reset: a proxy or antivirus may be interrupting HTTPS. Try another network.'
+    : /CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code + msg) ? 'Certificate error: your network inspects HTTPS. Set NODE_EXTRA_CA_CERTS=/path/to/your-company-ca.pem.' : 'Check your internet connection.';
+  const err = new Error(`Cannot reach Google Gemini (${code || 'network error'}: ${msg}). ${hint}`); err.network = true; return err;
+}
+async function netFetch(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    try { const d = getDispatcher(); return await fetch(url, d ? { ...init, dispatcher: d } : init); }
+    catch (e) { const c = e.cause || e, code = (c.code || '') + (c.message || ''); if (attempt < 2 && /ECONNRESET|ETIMEDOUT|EAI_AGAIN|SOCKET|UND_ERR|ENETUNREACH/.test(code)) { await sleep(800 * (attempt + 1)); continue; } throw netError(e); }
+  }
+}
 async function call(model, system, user, { maxTokens, images, onProgress, timeoutMs }) {
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
   const parts = [...images.map(i => ({ inlineData: { mimeType: i.mime || 'image/png', data: i.b64 } })), { text: user }];
   // Note: sampling parameters (temperature/top_p/top_k) are deprecated on the newest Gemini models, so they are not sent.
-  const r = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: 'POST', signal: AbortSignal.timeout(timeoutMs), headers: { 'x-goog-api-key': key(), 'content-type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: maxTokens } }) });
+  const r = await netFetch(`${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: 'POST', signal: AbortSignal.timeout(timeoutMs), headers: { 'x-goog-api-key': key(), 'content-type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: maxTokens } }) });
   if (!r.ok) { const e = new Error(`Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 300)}`); e.status = r.status; throw e; }
   let out = '';
   for await (const ev of sse(r)) {
@@ -45,4 +65,9 @@ function extractHtml(t) {
   const m = t.match(/```(?:html)?\s*([\s\S]*?)```/); const s = (m ? m[1] : t).trim();
   const i = s.toLowerCase().indexOf('<!doctype'); return i >= 0 ? s.slice(i) : s;
 }
-module.exports = { complete, provider, extractJson, extractHtml };
+/** Quick connectivity test: one tiny request. Returns {ok, model, ms} or {ok:false, error}. */
+async function check() {
+  if (!provider()) return { ok: false, error: 'GEMINI_API_KEY is not set.' }; const t0 = Date.now(), model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  try { await call(model, 'Reply with the single word OK.', 'ping', { maxTokens: 16, images: [], timeoutMs: 20000 }); return { ok: true, model, ms: Date.now() - t0 }; } catch (e) { return { ok: false, model, error: e.message.replace(/AIza[\w-]+/g, '***') }; }
+}
+module.exports = { complete, provider, extractJson, extractHtml, check };

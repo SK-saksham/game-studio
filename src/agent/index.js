@@ -11,8 +11,11 @@ const { buildGodot } = require('./builders/godot');
 const tryJson = t => { try { const s = stripFence(t), a = s.indexOf('{'), b = s.lastIndexOf('}'); return JSON.parse(s.slice(a, b + 1)); } catch { return null; } };
 const EXTS = { 'web-ts': ['.ts', '.md'], godot: ['.gd', '.md'] };
 const clip = (s, n) => s.length > n ? s.slice(0, n) + '\n…(truncated)' : s;
-function filesContext(files, errors, budget = 70000) {
-  const mentioned = f => errors.some(e => e.includes(f)); const names = Object.keys(files).sort((a, b) => mentioned(b) - mentioned(a)); let out = '', left = budget;
+function filesContext(files, errors, budget = 70000, focus = false) {
+  const mentioned = f => errors.some(e => e.includes(f));
+  if (focus && errors.some(e => Object.keys(files).some(f => e.includes(f)))) { // fix rounds: send broken files in full, others as a short head only (faster, cheaper)
+    let o = ''; for (const n of Object.keys(files)) o += `=== FILE: ${n} ===\n${mentioned(n) ? clip(files[n], 40000) : clip(files[n], 1200)}\n=== END FILE ===\n`; return o;
+  } const names = Object.keys(files).sort((a, b) => mentioned(b) - mentioned(a)); let out = '', left = budget;
   for (const n of names) { const c = clip(files[n], Math.max(3000, Math.min(left, 40000))); left -= c.length; out += `=== FILE: ${n} ===\n${c}\n=== END FILE ===\n`; }
   return out;
 }
@@ -77,7 +80,7 @@ async function runAgent(o) {
     if (!problems) { Object.assign(res, { ok: true, files, outDir: out, entry: b.entry, bytes: b.bytes, critic: lastCriticOk }); return res; }
     if (n === maxFixes) break;
     log(`Asking the LLM to fix ${problems.length} problem(s)`);
-    const txt = await llm.complete(P.FIX_SYS(rt.target), `Game: ${plan.title} — ${plan.coreLoop}\nStage that failed: ${stage}\nProblems:\n${problems.map(p => '- ' + p).join('\n')}\n\nCurrent files:\n${filesContext(files, problems)}\n\nReturn the corrected files.`, genOpts);
+    const txt = await llm.complete(P.FIX_SYS(rt.target), `Game: ${plan.title} — ${plan.coreLoop}\nStage that failed: ${stage}\nProblems:\n${problems.map(p => '- ' + p).join('\n')}\n\nCurrent files:\n${filesContext(files, problems, 70000, true)}\n\nReturn only the files you changed, complete.`, { ...genOpts, maxTokens: 20000 });
     const p = parseFiles(txt || '', { exts: EXTS[rt.target] }); if (!Object.keys(p.files).length) { log('Fix reply had no files'); continue; }
     files = { ...files, ...p.files };
   }

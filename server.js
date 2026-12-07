@@ -1,10 +1,11 @@
+require('dns').setDefaultResultOrder('ipv4first'); try { require('net').setDefaultAutoSelectFamilyAttemptTimeout(2500); } catch { /* old node */ }
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 try { for (const l of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split('\n')) { const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/); if (m && m[2] && !process.env[m[1]]) process.env[m[1]] = m[2]; } } catch (e) { }
 const db = require('./src/db');
 const { startJob, jobs, newVersion, startUpdateJob, designVersion, act } = require('./src/generator');
 const { storeStats, fullAnalytics, portfolio } = require('./src/analytics');
 const { reviewHtml } = require('./src/review');
-const { provider } = require('./src/llm');
+const llm = require('./src/llm'); const { provider } = llm;
 const PORT = +process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
@@ -60,6 +61,7 @@ async function api(req, res, url) {
   }
 
   // ---------- Studio ----------
+  if (p === '/api/llm-check') return send(res, 200, await llm.check());
   if (p === '/api/status') return send(res, 200, { llm: provider() || 'offline' });
   if (p === '/api/generate' && m === 'POST') {
     const prompt = String(body.prompt || '').trim().slice(0, 1000);
@@ -264,4 +266,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, hd);
     fs.createReadStream(f).pipe(res);
   } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
-}).listen(PORT, '0.0.0.0', () => (console.log(`SK Game Studio running at http://localhost:${PORT}  (LLM: ${provider() || 'offline mode'})`)));
+}).listen(PORT, '0.0.0.0', () => (console.log(`SK Game Studio running at http://localhost:${PORT}  (LLM: ${provider() || 'offline mode'})`), provider() && llm.check().then(r => console.log(r.ok ? `Gemini reachable (${r.model}, ${r.ms} ms)` : 'Gemini NOT reachable: ' + r.error))));
