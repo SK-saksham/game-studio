@@ -1,20 +1,17 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const api = async (p, o = {}) => { const r = await fetch(p, { ...o, body: o.body ? JSON.stringify(o.body) : undefined, headers: o.body ? { 'content-type': 'application/json' } : {} }); const j = await r.json().catch(() => ({})); if (r.status === 401 && j.login && !o._retry) { await adminLogin(); return api(p, { ...o, _retry: 1 }); } if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { data: j }); return j; };
-let loginPending = null;
-const adminLogin = () => loginPending || (loginPending = new Promise((ok, no) => { window.__loginCancel = e => { loginPending = null; no(e); }; modal(`<h2 style="margin-top:0">Sign in</h2><p class="mute">The Studio and Developer Console are for the owner. Enter the admin password.</p><input id="lpw" type="password" placeholder="Admin password" autocomplete="current-password"><p id="lerr" class="err"></p><button class="btn" id="lgo">Sign in</button>`); const go = async () => { const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('#lpw').value }) }); if (r.ok) { window.__loginCancel = null; loginPending = null; closeModal(); ok(); } else $('#lerr').textContent = (await r.json().catch(() => ({}))).error || 'Sign-in failed.'; }; $('#lgo').onclick = go; $('#lpw').onkeydown = e => e.key === 'Enter' && go(); setTimeout(() => $('#lpw') && $('#lpw').focus(), 50); }));
+const api = async (p, o = {}) => { const r = await fetch(p, { ...o, body: o.body ? JSON.stringify(o.body) : undefined, headers: o.body ? { 'content-type': 'application/json' } : {} }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { data: j }); return j; };
 let device; try { device = localStorage.getItem('gs_device'); if (!device) localStorage.setItem('gs_device', device = 'u' + Math.random().toString(36).slice(2, 12)); } catch (e) { device = 'u' + Math.random().toString(36).slice(2, 12); }
 const fmtT = s => s >= 3600 ? (s / 3600).toFixed(1) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s';
 const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 const stars = a => a == null ? '<span class="mute">No ratings</span>' : `<span class="stars">${'★'.repeat(Math.round(a))}${'☆'.repeat(5 - Math.round(a))}</span> ${a}`;
 const icon = (g, sz = 64) => `<div class="icon" style="background:linear-gradient(135deg,${esc(g.iconColor)},#222a);width:${sz}px;height:${sz}px;font-size:${sz / 2}px">${esc(g.title[0])}</div>`;
 const modal = html => { $('#sheet').innerHTML = `<button class="x" onclick="closeModal()">×</button>` + html; $('#modal').classList.add('on'); };
-window.closeModal = () => { if (window.__loginCancel) window.__loginCancel(new Error('Sign-in cancelled')); $('#modal').classList.remove('on'); $('#sheet').innerHTML = ''; };
+window.closeModal = () => { $('#modal').classList.remove('on'); $('#sheet').innerHTML = ''; };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 let tab = 'studio';
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.t));
 function go(t) { tab = t; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ({ studio, store, library, console: devConsole })[t](); }
-api('/api/status').then(s => $('#mode').textContent = s.llm === 'offline' ? 'Offline mode (no API key): built-in templates' : 'AI: ' + s.llm).catch(() => { });
 
 /* ---------- STUDIO ---------- */
 const EXAMPLES = ['A cute neon cyberpunk platformer with a robot hero', 'Hard space shooter with alien bosses', 'Relaxing underwater endless runner with a fish', 'Spooky haunted brick breaker', 'Candy memory puzzle for kids', 'Snake in a frozen arctic world', 'Minecraft-style block world with caves and night monsters', 'Raft survival on the ocean with sharks', 'GTA-style open world city with cars and police'];

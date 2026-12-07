@@ -56,7 +56,7 @@ Env: `STUDIO_ENGINE=templates` forces offline engines; `GEMINI_MODEL` (planning,
 
 ## Deploying
 
-See **DEPLOY.md** for Render (Dockerfile and `render.yaml` included). Set `ADMIN_PASSWORD` on any public site: it protects the Studio and Developer Console. `npm run test:auth` checks the login.
+See **DEPLOY.md** for Render (Dockerfile and `render.yaml` included).
 
 ## The virtual Playstore
 

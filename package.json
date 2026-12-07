@@ -16,8 +16,7 @@
     "test:e2e": "node --no-warnings scripts/test-e2e.js && node --no-warnings scripts/test-e2e.js godot && node --no-warnings scripts/test-e2e.js offline",
     "build:kit": "tsc -p kit --noEmit",
     "test:llm": "node --no-warnings scripts/test-llm.js",
-    "test:manager": "node --no-warnings scripts/test-manager.js",
-    "test:auth": "node --no-warnings scripts/test-auth.js"
+    "test:manager": "node --no-warnings scripts/test-manager.js"
   },
   "dependencies": {
     "three": "^0.187.0",

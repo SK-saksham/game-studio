@@ -15,11 +15,9 @@
    ```
    (`.gitignore` already keeps `.env`, `node_modules` and `data` out of GitHub. Never commit your API key.)
 2. **Create the service.** In Render: **New > Blueprint**, connect the repository, pick it. Render reads `render.yaml`, which creates a Docker web service with a 5 GB disk mounted at `/var/data`.
-3. **Fill in the two secrets** when Render asks (or later under **Environment**):
-   - `ADMIN_PASSWORD`: a long password only you know.
-   - `GEMINI_API_KEY`: your Gemini key.
+3. **Enter your Gemini key** when Render asks (or later under **Environment**): `GEMINI_API_KEY`.
 4. Click **Apply**. The first build takes several minutes (it installs Chromium). When it says **Live**, open your `https://sk-game-studio-xxxx.onrender.com` address.
-5. Click **Studio** or **Developer Console**. A sign-in box appears; enter `ADMIN_PASSWORD`.
+5. Click **Studio** and describe a game.
 
 ### Doing it by hand instead of the Blueprint
 New > Web Service > your repo > **Runtime: Docker**. Instance type Standard. Under **Advanced**: add a disk named `studio-data`, mount path `/var/data`, 5 GB; health check path `/healthz`. Add the environment variables below.
@@ -27,9 +25,7 @@ New > Web Service > your repo > **Runtime: Docker**. Instance type Standard. Und
 ## Environment variables
 | Name | Required | Value |
 |---|---|---|
-| `ADMIN_PASSWORD` | **Yes** | Password for the Studio and Developer Console. Without it, those areas stay locked on Render. |
 | `GEMINI_API_KEY` | For AI games | Your Google Gemini key. |
-| `SESSION_SECRET` | Recommended | Any random string (the Blueprint generates one). Signs the login cookie. |
 | `STUDIO_DATA` | **Yes** | `/var/data` (must match the disk mount path). Holds the database and all game builds. |
 | `GEMINI_MODEL` | No | Planning model, default `gemini-flash-latest`. |
 | `GEMINI_CODE_MODEL` | No | Model for writing game code. The Blueprint uses `gemini-flash-latest`; set a stronger one if your key has it. |
@@ -40,10 +36,8 @@ New > Web Service > your repo > **Runtime: Docker**. Instance type Standard. Und
 
 You do not need `CHROME_PATH`; the Dockerfile sets it.
 
-## What is public and what is private
-- **Public:** the Playstore, My Library, game pages (`/p/name`), play pages and embeds. Anyone can install, play and review.
-- **Private (needs the admin password):** the Studio (creating games) and the whole Developer Console. This stops visitors from using your Gemini key or deleting games.
-- Wrong passwords are limited to 5 tries per minute per visitor.
+## Important: the site is open to everyone
+There is no login. Anyone who knows your address can use the Studio (spending your Gemini quota) and the Developer Console (including deleting games). Share the address only with people you trust, or add protection later (for example, Render's private service options or a login in front of it).
 
 ## After it is running
 - **Updates:** push to GitHub; Render redeploys automatically. Data on the disk stays.
@@ -54,8 +48,6 @@ You do not need `CHROME_PATH`; the Dockerfile sets it.
 - **Cold starts and jobs:** a game build runs in memory. If Render restarts the service mid-build, the build is lost; just run it again. Finished games are never lost.
 
 ## Troubleshooting
-- *"Admin login required" never goes away:* clear cookies for the site and sign in again; check that `ADMIN_PASSWORD` has no trailing space.
-- *"Set the ADMIN_PASSWORD environment variable":* you have not set it yet.
 - *Games vanish after a deploy:* the disk is missing or `STUDIO_DATA` does not equal the mount path.
 - *Build killed / "out of memory":* use the Standard plan.
 - *AI builds fail with model errors:* set `GEMINI_CODE_MODEL=gemini-flash-latest`.

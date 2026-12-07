@@ -15,14 +15,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const send = (res, code, body, headers = {}) => { const j = typeof body === 'object' && !Buffer.isBuffer(body); res.writeHead(code, { 'content-type': j ? 'application/json' : 'text/plain', ...headers }); res.end(j ? JSON.stringify(body) : body); };
 const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e6) { no(new Error('too large')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const originOf = req => (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http') + '://' + req.headers.host; // behind Render's proxy the public scheme is https
-// ---- admin login (protects the Studio and Developer Console on a public deployment) ----
-const ADMIN = process.env.ADMIN_PASSWORD || '', IS_RENDER = !!process.env.RENDER;
-const SECRET = process.env.SESSION_SECRET || ADMIN;
-const adminToken = () => crypto.createHmac('sha256', SECRET).update('sk-admin-v1').digest('hex');
-const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-const cookieOf = (req, n) => { const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; };
-const isAdmin = req => !ADMIN || (SECRET && safeEq(cookieOf(req, 'sk_admin'), adminToken()));
-const fails = new Map(); // ip -> [timestamps] (simple brute-force limiter)
 const liveV = g => g.live_version || g.current_version;
 const gameCard = g => ({ id: g.id, slug: g.slug, title: g.title, tagline: g.tagline, genre: g.genre, category: g.category, ageRating: g.age_rating, status: g.status, target: g.target || 'template', language: g.language || 'JavaScript', priceCents: g.price_cents, iconColor: g.icon_color, version: liveV(g), publishedAt: g.published_at, ...storeStats(g.id) });
 
@@ -42,20 +34,6 @@ async function api(req, res, url) {
   const p = url.pathname, m = req.method, q = url.searchParams;
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   if (m === 'OPTIONS') return send(res, 204, '', cors);
-  if (p === '/api/login' && m === 'POST') {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), now = Date.now(), recent = (fails.get(ip) || []).filter(t => now - t < 60000);
-    if (recent.length >= 5) return send(res, 429, { error: 'Too many attempts. Wait a minute.' });
-    const b = await readBody(req);
-    if (!ADMIN) return send(res, 200, { ok: 1, open: true });
-    if (!safeEq(b.password || '', ADMIN)) { recent.push(now); fails.set(ip, recent); return send(res, 401, { error: 'Wrong password.' }); }
-    return send(res, 200, { ok: 1 }, { 'set-cookie': `sk_admin=${adminToken()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${originOf(req).startsWith('https') ? '; Secure' : ''}` });
-  }
-  if (p === '/api/logout' && m === 'POST') return send(res, 200, { ok: 1 }, { 'set-cookie': 'sk_admin=; Path=/; HttpOnly; Max-Age=0' });
-  if (p === '/api/whoami') return send(res, 200, { admin: isAdmin(req), protected: !!ADMIN });
-  if (p === '/api/generate' || p.startsWith('/api/jobs/') || p.startsWith('/api/dev/')) {
-    if (!ADMIN && IS_RENDER) return send(res, 503, { error: 'Set the ADMIN_PASSWORD environment variable on Render to use the Studio and Developer Console.' });
-    if (!isAdmin(req)) return send(res, 401, { error: 'Admin login required.', login: true });
-  }
   const body = m === 'POST' || m === 'PATCH' || m === 'PUT' ? await readBody(req) : {};
   let r;
 
@@ -286,4 +264,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, hd);
     fs.createReadStream(f).pipe(res);
   } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
-}).listen(PORT, '0.0.0.0', () => (IS_RENDER && !ADMIN && console.warn('WARNING: ADMIN_PASSWORD is not set, so the Studio and Developer Console are locked.'), console.log(`SK Game Studio running at http://localhost:${PORT}  (LLM: ${provider() || 'offline mode'})`)));
+}).listen(PORT, '0.0.0.0', () => (console.log(`SK Game Studio running at http://localhost:${PORT}  (LLM: ${provider() || 'offline mode'})`)));

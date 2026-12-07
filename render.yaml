@@ -11,12 +11,8 @@ services:
       mountPath: /var/data
       sizeGB: 5
     envVars:
-      - key: ADMIN_PASSWORD   # owner password for the Studio and Developer Console
-        sync: false           # Render asks you for the value in the dashboard; it is not stored in git
       - key: GEMINI_API_KEY
         sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: STUDIO_DATA
         value: /var/data
       - key: GEMINI_MODEL
